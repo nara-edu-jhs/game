@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>化学反応ゲーム</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+
+<style>
+
+body{
+font-family:sans-serif;
+text-align:center;
+}
+
+#ui{
+font-size:20px;
+margin-bottom:10px;
+}
+
+#reaction{
+font-size:18px;
+color:#d32f2f;
+height:24px;
+margin-bottom:10px;
+}
+
+#container{
+display:flex;
+justify-content:center;
+gap:20px;
+}
+
+canvas{
+border:2px solid black;
+}
+
+#guide{
+width:260px;
+text-align:left;
+border:2px solid #ccc;
+padding:10px;
+background:#fafafa;
+font-size:15px;
+}
+
+#photoBtn{
+font-size:18px;
+padding:8px 16px;
+margin-bottom:10px;
+}
+
+</style>
+</head>
+
+<body>
+
+<h2>化学反応ゲーム</h2>
+
+<div id="ui">
+次：<span id="next"></span>
+　
+スコア：<span id="score">0</span>
+</div>
+
+<button id="photoBtn" disabled>🌞光合成🌞</button>
+
+<div id="reaction"></div>
+
+<div id="container">
+
+<canvas id="game"></canvas>
+
+<div id="guide">
+
+<h3>反応ガイド</h3>
+
+<b>有機生成</b>
+
+<p>C + 2H₂ → CH₄</p>
+<p>CH₄ + O₂ → CH₂O + H₂O</p>
+<p>2CH₂O → C₂H₄O₂</p>
+<p>C₂H₄O₂ + CH₂O → C₃H₆O₃</p>
+<p>2C₃H₆O₃ → C₆H₁₂O₆</p>
+<p>2C₆H₁₂O₆ → C₁₂H₂₂O₁₁ + H₂O</p>
+
+<hr>
+
+<b>副反応</b>
+
+<p>C + O₂ → CO₂</p>
+<p>2H₂ + O₂ → 2H₂O</p>
+
+<hr>
+
+<b>光合成</b>
+
+<p>6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂</p>
+
+</div>
+
+</div>
+
+<script>
+
+const {Engine,Render,Runner,Bodies,Composite,Events}=Matter;
+
+const engine=Engine.create();
+const world=engine.world;
+
+const canvas=document.getElementById("game");
+
+const render=Render.create({
+canvas:canvas,
+engine:engine,
+options:{
+width:500,
+height:600,
+wireframes:false,
+background:"#f5f5f5"
+}
+});
+
+Render.run(render);
+Runner.run(Runner.create(),engine);
+
+
+
+/* 壁 */
+
+Composite.add(world,[
+
+Bodies.rectangle(250,610,500,40,{isStatic:true}),
+Bodies.rectangle(-10,300,40,600,{isStatic:true}),
+Bodies.rectangle(510,300,40,600,{isStatic:true})
+
+]);
+
+
+
+/* スコア */
+
+let score=0;
+
+function addScore(v){
+score+=v;
+document.getElementById("score").innerText=score;
+}
+
+
+
+/* スコア値 */
+
+function scoreValue(type){
+
+if(type=="CH4") return 5;
+if(type=="CH2O") return 10;
+if(type=="Glycolaldehyde") return 20;
+if(type=="Glyceraldehyde") return 30;
+if(type=="Glucose") return 50;
+if(type=="Maltose") return 100;
+
+return 0;
+
+}
+
+
+
+/* 反応表示 */
+
+function showReaction(text){
+
+const r=document.getElementById("reaction");
+
+r.innerText=text;
+
+setTimeout(()=>{
+
+r.innerText="";
+
+},2000);
+
+}
+
+
+
+/* 化学式 */
+
+function formula(type){
+
+if(type=="C") return "C";
+if(type=="H2") return "H₂";
+if(type=="O2") return "O₂";
+
+if(type=="H2O") return "H₂O";
+if(type=="CO2") return "CO₂";
+
+if(type=="CH4") return "CH₄";
+if(type=="CH2O") return "CH₂O";
+
+if(type=="Glycolaldehyde") return "C₂H₄O₂";
+if(type=="Glyceraldehyde") return "C₃H₆O₃";
+
+if(type=="Glucose") return "C₆H₁₂O₆";
+if(type=="Maltose") return "C₁₂H₂₂O₁₁";
+
+}
+
+
+
+/* 色 */
+
+function color(type){
+
+if(type=="C") return "black";
+if(type=="H2") return "lightblue";
+if(type=="O2") return "red";
+
+if(type=="H2O") return "blue";
+if(type=="CO2") return "gray";
+
+if(type=="CH4") return "green";
+if(type=="CH2O") return "orange";
+
+if(type=="Glycolaldehyde") return "pink";
+if(type=="Glyceraldehyde") return "magenta";
+
+if(type=="Glucose") return "purple";
+if(type=="Maltose") return "gold";
+
+}
+
+
+
+/* サイズ */
+
+const SCALE=1.5;
+
+function size(type){
+
+if(type=="H2") return 12*SCALE;
+if(type=="C") return 16*SCALE;
+if(type=="O2") return 20*SCALE;
+
+if(type=="H2O") return 17*SCALE;
+if(type=="CO2") return 16*SCALE;
+
+if(type=="CH4") return 17*SCALE;
+if(type=="CH2O") return 20*SCALE;
+
+if(type=="Glycolaldehyde") return 28*SCALE;
+if(type=="Glyceraldehyde") return 34*SCALE;
+
+if(type=="Glucose") return 45*SCALE;
+if(type=="Maltose") return 60*SCALE;
+
+}
+
+
+
+/* 出現粒子 */
+
+const types=["C","H2","H2","O2"];
+
+let nextType=randomType();
+
+updateNextUI();
+
+function randomType(){
+return types[Math.floor(Math.random()*types.length)];
+}
+
+function updateNextUI(){
+document.getElementById("next").innerText=formula(nextType);
+}
+
+
+
+/* 粒子生成 */
+
+function createParticle(x){
+
+let type=nextType;
+
+nextType=randomType();
+updateNextUI();
+
+let body=Bodies.circle(x,20,size(type),{
+
+label:type,
+render:{fillStyle:color(type)}
+
+});
+
+Composite.add(world,body);
+
+checkPhotosynthesis();
+
+}
+
+
+
+/* クリック投下 */
+
+canvas.addEventListener("click",e=>{
+
+let rect=canvas.getBoundingClientRect();
+let x=e.clientX-rect.left;
+
+createParticle(x);
+
+});
+
+
+
+/* 生成 */
+
+function spawn(x,y,type){
+
+let body=Bodies.circle(x,y,size(type),{
+
+label:type,
+render:{fillStyle:color(type)}
+
+});
+
+Composite.add(world,body);
+
+addScore(scoreValue(type));
+
+checkPhotosynthesis();
+
+}
+
+
+
+/* 光合成チェック */
+
+function countType(type){
+
+let bodies=Composite.allBodies(world);
+
+let n=0;
+
+bodies.forEach(b=>{
+if(b.label==type) n++;
+});
+
+return n;
+
+}
+
+function checkPhotosynthesis(){
+
+let co2=countType("CO2");
+let h2o=countType("H2O");
+
+let btn=document.getElementById("photoBtn");
+
+if(co2>=6 && h2o>=6){
+
+btn.disabled=false;
+btn.style.background="#4caf50";
+
+}else{
+
+btn.disabled=true;
+btn.style.background="";
+
+}
+
+}
+
+
+
+/* 光合成 */
+
+function photosynthesis(){
+
+let bodies=Composite.allBodies(world);
+
+let co2=[];
+let h2o=[];
+
+bodies.forEach(b=>{
+
+if(b.label=="CO2") co2.push(b);
+if(b.label=="H2O") h2o.push(b);
+
+});
+
+if(co2.length<6||h2o.length<6) return;
+
+for(let i=0;i<6;i++){
+
+Composite.remove(world,co2[i]);
+Composite.remove(world,h2o[i]);
+
+}
+
+let x=250;
+let y=120;
+
+spawn(x,y,"Glucose");
+
+for(let i=0;i<6;i++){
+
+spawn(
+x+Math.random()*80-40,
+y+Math.random()*80-40,
+"O2"
+);
+
+}
+
+showReaction("6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂");
+
+checkPhotosynthesis();
+
+}
+
+document
+.getElementById("photoBtn")
+.addEventListener("click",photosynthesis);
+
+
+
+/* 二体反応 */
+
+Events.on(engine,"collisionStart",function(event){
+
+let pairs=event.pairs;
+
+pairs.forEach(pair=>{
+
+let a=pair.bodyA;
+let b=pair.bodyB;
+
+let t1=a.label;
+let t2=b.label;
+
+
+
+if((t1=="C"&&t2=="O2")||(t1=="O2"&&t2=="C")){
+
+if(Math.random()<0.3){
+
+react(a,b,"CO2");
+
+showReaction("C + O₂ → CO₂");
+
+}
+
+}
+
+
+
+if((t1=="CH4"&&t2=="O2")||(t1=="O2"&&t2=="CH4")){
+
+let x=(a.position.x+b.position.x)/2;
+let y=(a.position.y+b.position.y)/2;
+
+Composite.remove(world,[a,b]);
+
+spawn(x-10,y,"CH2O");
+spawn(x+10,y,"H2O");
+
+showReaction("CH₄ + O₂ → CH₂O + H₂O");
+
+}
+
+
+
+if(t1=="CH2O"&&t2=="CH2O"){
+
+react(a,b,"Glycolaldehyde");
+
+showReaction("2CH₂O → C₂H₄O₂");
+
+}
+
+
+
+if((t1=="Glycolaldehyde"&&t2=="CH2O")||(t1=="CH2O"&&t2=="Glycolaldehyde")){
+
+react(a,b,"Glyceraldehyde");
+
+showReaction("C₂H₄O₂ + CH₂O → C₃H₆O₃");
+
+}
+
+
+
+if(t1=="Glyceraldehyde"&&t2=="Glyceraldehyde"){
+
+react(a,b,"Glucose");
+
+showReaction("2C₃H₆O₃ → C₆H₁₂O₆");
+
+}
+
+
+
+if(t1=="Glucose"&&t2=="Glucose"){
+
+let x=(a.position.x+b.position.x)/2;
+let y=(a.position.y+b.position.y)/2;
+
+Composite.remove(world,[a,b]);
+
+spawn(x-10,y,"Maltose");
+spawn(x+10,y,"H2O");
+
+showReaction("2C₆H₁₂O₆ → C₁₂H₂₂O₁₁ + H₂O");
+
+}
+
+});
+
+checkTripleReactions();
+
+});
+
+
+
+/* 三体反応 */
+
+function checkTripleReactions(){
+
+let bodies=Composite.allBodies(world);
+
+for(let i=0;i<bodies.length;i++){
+for(let j=i+1;j<bodies.length;j++){
+for(let k=j+1;k<bodies.length;k++){
+
+let a=bodies[i];
+let b=bodies[j];
+let c=bodies[k];
+
+let types=[a.label,b.label,c.label].sort().join(",");
+
+if(types=="C,H2,H2"){
+
+let x=(a.position.x+b.position.x+c.position.x)/3;
+let y=(a.position.y+b.position.y+c.position.y)/3;
+
+Composite.remove(world,[a,b,c]);
+
+spawn(x,y,"CH4");
+
+showReaction("C + 2H₂ → CH₄");
+
+return;
+
+}
+
+if(types=="H2,H2,O2"){
+
+let x=(a.position.x+b.position.x+c.position.x)/3;
+let y=(a.position.y+b.position.y+c.position.y)/3;
+
+Composite.remove(world,[a,b,c]);
+
+spawn(x-10,y,"H2O");
+spawn(x+10,y,"H2O");
+
+showReaction("2H₂ + O₂ → 2H₂O");
+
+return;
+
+}
+
+}
+}
+}
+
+}
+
+
+
+/* 二体反応 */
+
+function react(a,b,type){
+
+Composite.remove(world,[a,b]);
+
+let x=(a.position.x+b.position.x)/2;
+let y=(a.position.y+b.position.y)/2;
+
+spawn(x,y,type);
+
+}
+
+
+
+/* 化学式描画 */
+
+Events.on(render,"afterRender",function(){
+
+const ctx=render.context;
+
+ctx.fillStyle="white";
+ctx.textAlign="center";
+ctx.textBaseline="middle";
+ctx.font="14px sans-serif";
+
+Composite.allBodies(world).forEach(body=>{
+
+if(!body.circleRadius) return;
+
+ctx.fillText(
+formula(body.label),
+body.position.x,
+body.position.y
+);
+
+});
+
+});
+
+</script>
+
+</body>
+</html>
